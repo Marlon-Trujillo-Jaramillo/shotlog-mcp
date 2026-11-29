@@ -2,7 +2,7 @@
 
 **Que tu asistente de IA tome las capturas de tu informe.**
 
-Es un servidor [MCP](https://modelcontextprotocol.io) para macOS. Captura una ventana concreta, la guarda con un número consecutivo y una ficha (actividad, comando, resultado), y junta todo en un informe Markdown que puedes convertir a PDF.
+Es un servidor [MCP](https://modelcontextprotocol.io) para macOS y Windows. Captura una ventana concreta, la guarda con un número consecutivo y una ficha (actividad, comando, resultado), y junta todo en un informe Markdown que puedes convertir a PDF.
 
 Nació en un laboratorio de Sistemas Operativos donde cada paso tenía que respaldarse con una captura, trabajando a la vez en un Mac y en un portátil Windows. También sirve para evidencias de QA, tutoriales, runbooks y reportes de bugs.
 
@@ -25,7 +25,7 @@ Luego solo pides: *"Ejecuta `ssh -V` en la terminal, toma una captura y ponle co
 
 ## Instalación
 
-Necesitas macOS, Python 3.11+ y [uv](https://docs.astral.sh/uv/).
+Necesitas macOS o Windows 10/11, Python 3.11+ y [uv](https://docs.astral.sh/uv/).
 
 ```bash
 claude mcp add shotlog -- uvx shotlog-mcp
