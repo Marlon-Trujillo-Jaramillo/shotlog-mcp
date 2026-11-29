@@ -8,6 +8,8 @@ It was built for a university OS lab where every step had to be backed by a scre
 
 [Leer en español](README.es.md)
 
+**Version status:** [0.1.1 is on PyPI](https://pypi.org/project/shotlog-mcp/) (macOS capture). This repository is at **0.2.0, not yet published to PyPI**: it adds Windows window capture (not yet tested on a real Windows machine), Markdown escaping in reports and a broader test suite (38 tests). Until 0.2.0 is released, install from the repository to get it (see [Install](#install)).
+
 ![shotlog demo: the assistant captures a Terminal window as step 1 and exports the report](https://raw.githubusercontent.com/Marlon-Trujillo-Jaramillo/shotlog-mcp/main/docs/demo.gif)
 
 <!-- mcp-name: io.github.Marlon-Trujillo-Jaramillo/shotlog-mcp -->
@@ -45,11 +47,17 @@ claude mcp add shotlog -- uvx shotlog-mcp
 }
 ```
 
+**Latest from this repository (0.2.0, unreleased)**
+
+```bash
+claude mcp add shotlog -- uvx --from git+https://github.com/Marlon-Trujillo-Jaramillo/shotlog-mcp shotlog-mcp
+```
+
 The first capture needs the **Screen Recording** permission for the app that runs the server (Terminal, iTerm, VS Code, Claude…): *System Settings → Privacy & Security → Screen Recording*.
 
 ### Windows
 
-Works the same way (`uvx shotlog-mcp`). No extra packages are installed: windows are listed and captured with the Win32 API through `ctypes` (`EnumWindows`, `PrintWindow`). `app` matches the executable name without `.exe` (e.g. `app="WindowsTerminal"`, `app="notepad"`).
+Windows support is part of **0.2.0, which is in this repository but not on PyPI yet**, so install it from the repository (command above). It has only been exercised with a fake backend in CI, **not on a real Windows machine yet**. No extra packages are installed: windows are listed and captured with the Win32 API through `ctypes` (`EnumWindows`, `PrintWindow`). `app` matches the executable name without `.exe` (e.g. `app="WindowsTerminal"`, `app="notepad"`).
 
 Limitations on Windows:
 - Minimized windows, tool windows and windows on other virtual desktops are not listed or captured.
@@ -81,7 +89,7 @@ cd ~/shotlog && pandoc report.md -o report.pdf
 uv run --group dev pytest
 ```
 
-Tests use a fake capture backend, so they run on Linux, macOS and Windows without a display.
+38 tests. They use a fake capture backend, so they run on Linux, macOS and Windows without a display (this does not replace trying real captures on Windows).
 
 ## License
 

@@ -8,6 +8,8 @@ Nació en un laboratorio de Sistemas Operativos donde cada paso tenía que respa
 
 [Read in English](README.md)
 
+**Estado de versiones:** [0.1.1 está en PyPI](https://pypi.org/project/shotlog-mcp/) (captura en macOS). Este repositorio está en **0.2.0, todavía sin publicar en PyPI**: agrega la captura de ventanas en Windows (aún sin probar en un equipo Windows real), el escape de Markdown en los informes y más pruebas (38 tests). Mientras no se publique, instálalo desde el repositorio (ver [Instalación](#instalación)).
+
 ![demo](docs/demo.gif)
 
 ## Herramientas
@@ -30,6 +32,14 @@ Necesitas macOS o Windows 10/11, Python 3.11+ y [uv](https://docs.astral.sh/uv/)
 ```bash
 claude mcp add shotlog -- uvx shotlog-mcp
 ```
+
+Para usar lo último del repositorio (0.2.0, sin publicar):
+
+```bash
+claude mcp add shotlog -- uvx --from git+https://github.com/Marlon-Trujillo-Jaramillo/shotlog-mcp shotlog-mcp
+```
+
+El soporte de Windows es de la 0.2.0 y solo se ha probado con un backend simulado en CI, no en un equipo Windows real.
 
 Para la primera captura hay que dar el permiso de **Grabación de pantalla** a la app que ejecuta el servidor: *Ajustes del Sistema → Privacidad y seguridad → Grabación de pantalla*.
 
