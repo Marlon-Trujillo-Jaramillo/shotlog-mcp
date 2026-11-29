@@ -1,47 +1,35 @@
-"""shotlog MCP server: capture macOS windows into a numbered, captioned evidence log."""
+"""shotlog MCP server: capture macOS/Windows windows into a numbered, captioned evidence log."""
 
 from __future__ import annotations
 
 import subprocess
-import sys
-from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
 
+from .backends import CaptureError, get_backend
 from .store import Store
 
 mcp = FastMCP("shotlog")
 store = Store()
 
 
-_NOT_MAC = {"error": "Window capture needs macOS. Other tools (captions, remote pull, report) still work."}
+_NOT_SUPPORTED = {"error": "Window capture needs macOS or Windows. Other tools (captions, remote pull, report) still work."}
+
+
+def _backend():
+    """Resolved on every call so tests can swap it."""
+    return get_backend()
 
 
 def _windows() -> list[dict]:
-    import Quartz  # macOS only; imported lazily so the server starts anywhere
-
-    opts = Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements
-    out = []
-    for w in Quartz.CGWindowListCopyWindowInfo(opts, Quartz.kCGNullWindowID) or []:
-        if w.get("kCGWindowLayer", 1) != 0:
-            continue
-        b = w.get("kCGWindowBounds", {})
-        if b.get("Width", 0) < 200 or b.get("Height", 0) < 150:
-            continue
-        out.append({
-            "id": int(w["kCGWindowNumber"]),
-            "app": w.get("kCGWindowOwnerName", ""),
-            "title": w.get("kCGWindowName", "") or "",
-            "size": f"{int(b['Width'])}x{int(b['Height'])}",
-        })
-    return out  # front-most first
+    return _backend().list_windows()
 
 
 @mcp.tool()
 def list_windows() -> list[dict]:
     """List visible windows (id, app, title, size). The first one is the front-most."""
-    if sys.platform != "darwin":
-        return [_NOT_MAC]
+    if _backend() is None:
+        return [_NOT_SUPPORTED]
     return _windows()
 
 
@@ -54,15 +42,16 @@ def save_screenshot(
     command: str = "",
     result: str = "",
 ) -> dict:
-    """Capture ONE macOS window and save it numbered in the shotlog folder.
+    """Capture ONE macOS or Windows window and save it numbered in the shotlog folder.
 
     - name: short slug, e.g. "step1_install".
     - app / title_contains: pick the window (e.g. app="Terminal"). Empty = front-most window.
     - activity / command / result: caption stored in the manifest and used by export_report.
     """
-    if sys.platform != "darwin":
-        return _NOT_MAC
-    wins = _windows()
+    backend = _backend()
+    if backend is None:
+        return _NOT_SUPPORTED
+    wins = backend.list_windows()
     if app:
         wins = [w for w in wins if app.lower() in w["app"].lower()]
     if title_contains:
@@ -70,18 +59,15 @@ def save_screenshot(
     if not wins:
         return {"error": "Window not found. Call list_windows to see what is available."}
     win = wins[0]
-    path = store.next_path(name)
-    r = subprocess.run(
-        ["screencapture", "-x", "-o", f"-l{win['id']}", str(path)],
-        capture_output=True, text=True,
-    )
-    if r.returncode != 0 or not path.exists() or path.stat().st_size == 0:
-        return {
-            "error": "screencapture failed. Grant 'Screen Recording' permission to your terminal/"
-                     "MCP host in System Settings > Privacy & Security.",
-            "detail": r.stderr.strip(),
-        }
-    entry = store.register(path, f"mac:{win['app']} — {win['title']}", activity, command, result)
+    try:
+        path = store.next_path(name)
+        backend.capture(win, path)
+        entry = store.register(path, f"{backend.name}:{win['app']} — {win['title']}",
+                               activity, command, result)
+    except CaptureError as e:
+        return {"error": str(e), "detail": e.detail}
+    except OSError as e:
+        return {"error": f"Cannot write to the shotlog folder: {e}"}
     return {"path": str(path), **entry}
 
 

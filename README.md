@@ -2,7 +2,7 @@
 
 **Let your AI assistant take the screenshots for your report.**
 
-An [MCP](https://modelcontextprotocol.io) server for macOS. It captures a specific window, saves it with a sequential number and a caption (activity, command, result), and puts everything together into a Markdown report you can turn into a PDF.
+An [MCP](https://modelcontextprotocol.io) server for macOS and Windows. It captures a specific window, saves it with a sequential number and a caption (activity, command, result), and puts everything together into a Markdown report you can turn into a PDF.
 
 It was built for a university OS lab where every step had to be backed by a screenshot, on a Mac and a Windows laptop at the same time. It works the same way for QA evidence, tutorials, runbooks and bug reports.
 
@@ -27,7 +27,7 @@ Then just ask: *"Run `ssh -V` in the terminal, take a screenshot of it and capti
 
 ## Install
 
-Requires macOS, Python 3.11+ and [uv](https://docs.astral.sh/uv/).
+Requires macOS or Windows 10/11, Python 3.11+ and [uv](https://docs.astral.sh/uv/).
 
 **Claude Code**
 
@@ -46,6 +46,16 @@ claude mcp add shotlog -- uvx shotlog-mcp
 ```
 
 The first capture needs the **Screen Recording** permission for the app that runs the server (Terminal, iTerm, VS Code, Claude…): *System Settings → Privacy & Security → Screen Recording*.
+
+### Windows
+
+Works the same way (`uvx shotlog-mcp`). No extra packages are installed: windows are listed and captured with the Win32 API through `ctypes` (`EnumWindows`, `PrintWindow`). `app` matches the executable name without `.exe` (e.g. `app="WindowsTerminal"`, `app="notepad"`).
+
+Limitations on Windows:
+- Minimized windows, tool windows and windows on other virtual desktops are not listed or captured.
+- Windows that draw with some GPU surfaces, DRM-protected content, and elevated (administrator) apps when the server is not elevated may come out black or fail.
+- Only the window itself is captured, not what overlaps it. Multi-monitor setups with different DPI scaling are untested.
+- Linux is not supported for window capture (the other tools still work).
 
 ## Configuration
 
@@ -70,6 +80,8 @@ cd ~/shotlog && pandoc report.md -o report.pdf
 ```bash
 uv run --group dev pytest
 ```
+
+Tests use a fake capture backend, so they run on Linux, macOS and Windows without a display.
 
 ## License
 

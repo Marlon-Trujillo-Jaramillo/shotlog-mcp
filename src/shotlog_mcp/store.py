@@ -7,8 +7,20 @@ import os
 import re
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import quote
 
 _NUMBERED = re.compile(r"^(\d+)_")
+_MD_SPECIAL = re.compile(r"([\\`*_\[\]<>#|])")
+
+
+def md_escape(text: str) -> str:
+    """Escape Markdown/HTML-significant characters and flatten newlines."""
+    return _MD_SPECIAL.sub(r"\\\1", " ".join(str(text).split()))
+
+
+def _fence(code: str) -> str:
+    longest = max((len(m) for m in re.findall(r"`+", code)), default=0)
+    return "`" * max(3, longest + 1)
 
 
 def default_dir() -> Path:
@@ -86,19 +98,20 @@ class Store:
         return None
 
     def export_markdown(self, title: str = "Screenshots") -> Path:
-        lines = [f"# {title}", ""]
+        lines = [f"# {md_escape(title)}", ""]
         for e in self.load():
             if not (self.base / e["file"]).exists():
                 continue
-            lines.append(f"## {e.get('activity') or e['file']}")
+            lines.append(f"## {md_escape(e.get('activity') or e['file'])}")
             lines.append("")
-            lines.append(f"![{e['file']}]({e['file']})")
+            lines.append(f"![{md_escape(e['file'])}]({quote(e['file'])})")
             lines.append("")
             if e.get("command"):
-                lines += ["```", e["command"], "```", ""]
+                fence = _fence(e["command"])
+                lines += [fence, e["command"], fence, ""]
             if e.get("result"):
-                lines += [e["result"], ""]
-            lines += [f"<sub>{e.get('source', '')} · {e.get('date', '')}</sub>", ""]
+                lines += [md_escape(e["result"]), ""]
+            lines += [f"<sub>{md_escape(e.get('source', ''))} · {md_escape(e.get('date', ''))}</sub>", ""]
         out = self.base / "report.md"
         out.write_text("\n".join(lines), encoding="utf-8")
         return out
