@@ -44,10 +44,13 @@ class MacBackend:
         return out
 
     def capture(self, win: dict, path: Path) -> None:
-        r = subprocess.run(
-            ["screencapture", "-x", "-o", f"-l{win['id']}", str(path)],
-            capture_output=True, text=True,
-        )
+        try:
+            r = subprocess.run(
+                ["screencapture", "-x", "-o", f"-l{win['id']}", str(path)],
+                capture_output=True, text=True, timeout=30,
+            )
+        except subprocess.TimeoutExpired as e:
+            raise CaptureError("screencapture took more than 30 s and was stopped.", "") from e
         if r.returncode != 0 or not path.exists() or path.stat().st_size == 0:
             raise CaptureError(
                 "screencapture failed. Grant 'Screen Recording' permission to your terminal/"

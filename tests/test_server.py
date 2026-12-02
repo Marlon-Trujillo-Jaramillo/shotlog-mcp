@@ -110,3 +110,52 @@ def test_unwritable_store_dir_raises_on_init(tmp_path):
             Store(ro / "child")
     finally:
         ro.chmod(0o700)
+
+
+@pytest.mark.parametrize(
+    "host,user,remote_dir",
+    [
+        ("laptop", "-oProxyCommand=touch /tmp/pwned", "Pictures/Screenshots"),
+        ("-oProxyCommand=sh", "ana", "Pictures/Screenshots"),
+        ("laptop name", "ana", "Pictures/Screenshots"),
+        ("laptop", "ana", "Pictures; rm x"),
+    ],
+)
+def test_remote_pull_rejects_unsafe_arguments_without_running_scp(env, monkeypatch, host, user, remote_dir):
+    calls = []
+    monkeypatch.setattr(server.subprocess, "run", lambda *a, **k: calls.append(a))
+
+    result = server.pull_remote_screenshots(host=host, user=user, remote_dir=remote_dir)
+
+    assert "error" in result
+    assert calls == []
+
+
+def test_remote_pull_ends_options_and_sets_a_timeout(env, monkeypatch):
+    seen = {}
+
+    class Done:
+        returncode = 0
+        stderr = ""
+
+    def fake_run(args, **kwargs):
+        seen["args"], seen["kwargs"] = args, kwargs
+        return Done()
+
+    monkeypatch.setattr(server.subprocess, "run", fake_run)
+
+    server.pull_remote_screenshots(host="laptop.local", user="ana", remote_dir="Pictures/Screenshots")
+
+    assert seen["args"][-3] == "--"
+    assert seen["args"][-2] == "ana@laptop.local:Pictures/Screenshots/*.png"
+    assert "ProxyCommand=none" in seen["args"]
+    assert seen["kwargs"]["timeout"] > 0
+
+
+def test_remote_pull_timeout_is_reported(env, monkeypatch):
+    def slow(args, **kwargs):
+        raise server.subprocess.TimeoutExpired(args, kwargs.get("timeout"))
+
+    monkeypatch.setattr(server.subprocess, "run", slow)
+
+    assert "error" in server.pull_remote_screenshots(host="laptop", user="ana")
