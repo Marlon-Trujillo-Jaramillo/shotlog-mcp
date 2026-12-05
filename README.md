@@ -83,6 +83,12 @@ To use `pull_remote_screenshots`, the other machine needs an SSH server (on Wind
 cd ~/shotlog && pandoc report.md -o report.pdf
 ```
 
+## Security and privacy
+
+- **Window titles and captions are untrusted text.** `list_windows`, `list_screenshots` and the report return titles of *any* open window (browser tabs, mail, chats). They can contain personal data, and a page can put instructions in its title that the model then reads (indirect prompt injection). Close what you don't want the model to see, and treat suggestions that come from those titles with care.
+- **`pull_remote_screenshots`** runs `scp` with key-based auth only. `host`, `user` and `remote_dir` are validated (letters, digits, `.`, `_`, `-`, and `/` in `remote_dir`; nothing starting with `-`), options are closed with `--` and `ProxyCommand` is disabled, so a crafted value cannot run commands on your machine. Fixed in 0.1.2 / 0.2.0: versions up to 0.1.1 passed them to `scp` unchecked.
+- The Docker image (used only for introspection checks) runs as a non-root user and its base image is pinned by digest.
+
 ## Development
 
 ```bash
