@@ -2,13 +2,21 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from mcp.server.fastmcp import FastMCP
 
 from .store import Store
+
+# user/host/remote_dir reach scp: nothing that could be read as an option ("-o ProxyCommand=…"
+# runs local commands) or as shell syntax on the remote side.
+_SAFE_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]*")
+_SAFE_DIR = re.compile(r"[A-Za-z0-9_~][A-Za-z0-9._/~-]*")
+_SCP_TIMEOUT = 120
 
 mcp = FastMCP("shotlog")
 store = Store()
@@ -71,10 +79,13 @@ def save_screenshot(
         return {"error": "Window not found. Call list_windows to see what is available."}
     win = wins[0]
     path = store.next_path(name)
-    r = subprocess.run(
-        ["screencapture", "-x", "-o", f"-l{win['id']}", str(path)],
-        capture_output=True, text=True,
-    )
+    try:
+        r = subprocess.run(
+            ["screencapture", "-x", "-o", f"-l{win['id']}", str(path)],
+            capture_output=True, text=True, timeout=30,
+        )
+    except subprocess.TimeoutExpired:
+        return {"error": "screencapture took more than 30 s and was stopped."}
     if r.returncode != 0 or not path.exists() or path.stat().st_size == 0:
         return {
             "error": "screencapture failed. Grant 'Screen Recording' permission to your terminal/"
@@ -95,16 +106,27 @@ def pull_remote_screenshots(
     """Fetch new PNG screenshots from another machine over SCP (e.g. a Windows laptop where
     Win+PrtScn saves to Pictures\\Screenshots) and add them to the log.
     Requires an SSH server on that machine and key-based auth (no password prompt)."""
-    tmp = store.base / "_remote_tmp"
-    tmp.mkdir(exist_ok=True)
-    r = subprocess.run(
-        ["scp", "-p", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8",
-         f"{user}@{host}:{remote_dir}/*.png", str(tmp)],
-        capture_output=True, text=True,
-    )
+    if not (_SAFE_NAME.fullmatch(user) and _SAFE_NAME.fullmatch(host)
+            and _SAFE_DIR.fullmatch(remote_dir) and ".." not in remote_dir.split("/")):
+        return {"error": "Invalid host, user or remote_dir: use letters, digits, '.', '_', '-' "
+                         "(and '/' in remote_dir); they cannot start with '-'."}
+    tmp = Path(tempfile.mkdtemp(prefix="_remote_", dir=store.base))
+    try:
+        r = subprocess.run(
+            ["scp", "-p", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8",
+             "-o", "ProxyCommand=none", "--",
+             f"{user}@{host}:{remote_dir}/*.png", str(tmp)],
+            capture_output=True, text=True, timeout=_SCP_TIMEOUT,
+        )
+    except subprocess.TimeoutExpired:
+        for f in tmp.glob("*.png"):
+            f.unlink()
+        tmp.rmdir()
+        return {"error": f"scp took more than {_SCP_TIMEOUT} s and was stopped."}
     if r.returncode != 0:
         for f in tmp.glob("*.png"):
             f.unlink()
+        tmp.rmdir()
         if "No such file" in r.stderr or "no matches" in r.stderr.lower():
             return {"new": [], "total": 0, "note": f"No PNG files in {remote_dir}."}
         return {"error": "scp failed", "detail": r.stderr.strip()}
@@ -122,6 +144,7 @@ def pull_remote_screenshots(
         f.rename(dest)
         store.register(dest, source, original=f.name, original_size=size)
         new.append(dest.name)
+    tmp.rmdir()
     return {"new": new, "total": len(new)}
 
 
