@@ -1,0 +1,28 @@
+# Publishes to PyPI when a version tag (v*) is pushed, with Trusted Publishing: PyPI trusts this
+# workflow through OIDC, so no API token is stored anywhere. One-time setup on pypi.org:
+# shotlog-mcp > Settings > Publishing > Add a GitHub publisher with owner
+# Marlon-Trujillo-Jaramillo, repository shotlog-mcp, workflow release.yml, environment pypi.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  pypi:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: The tag matches the version in pyproject.toml
+        run: |
+          version=$(grep -m1 '^version' pyproject.toml | cut -d'"' -f2)
+          test "v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME != v$version"; exit 1; }
+      - run: uv build
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
